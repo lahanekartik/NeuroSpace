@@ -1,0 +1,108 @@
+rules_version = '2';
+
+// Firestore security rules for NEUROSPACE.
+//
+// MODEL: every document a student can touch lives under `users/{uid}`. A signed-in
+// user may read and write only their own subtree, so no cross-student reads are
+// possible even if a client is compromised.
+//
+// WHY THIS FILE MATTERS: firebase.json references it. Without it `firebase deploy`
+// fails, and an open default rule set would expose every student's activity feed to
+// every other student.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------- helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // A profile document may only ever contain these fields.
+    function profileKeysAllowed(data) {
+      return data.keys().hasOnly([
+        'uid', 'email', 'displayName', 'level', 'studyStage',
+        'subjects', 'onboardedAt', 'updatedAt', 'createdAt'
+      ]) && data.uid == request.auth.uid;
+    }
+
+    // Field-level validation that tolerates partially-filled documents.
+    //
+    // This matters: the auth bootstrap creates `users/{uid}` with only
+    // {uid, email, displayName, createdAt, onboardedAt: null} BEFORE onboarding runs
+    // (so subcollection writes can be authorised). A rule that demanded `level`
+    // on create would reject that write and lock every new account out of the app.
+    function profileFieldsValid(data) {
+      return (!data.keys().hasAny(['level']) || data.level in ['school', 'college'])
+        && (!data.keys().hasAny(['studyStage'])
+            || (data.studyStage is string && data.studyStage.size() <= 60))
+        && (!data.keys().hasAny(['subjects'])
+            || (data.subjects is list && data.subjects.size() <= 6))
+        && (!data.keys().hasAny(['displayName'])
+            || (data.displayName is string && data.displayName.size() <= 120))
+        && (!data.keys().hasAny(['email'])
+            || (data.email is string && data.email.size() <= 200))
+        && (!data.keys().hasAny(['onboardedAt'])
+            || data.onboardedAt == null
+            || data.onboardedAt is number)
+        && (!data.keys().hasAny(['updatedAt']) || data.updatedAt is number)
+        && (!data.keys().hasAny(['createdAt']) || data.createdAt is number);
+    }
+
+    // Activity event validation: known shape, bounded size, numeric timestamp.
+    function eventValid(data) {
+      return data.keys().hasOnly(['type', 'label', 'subject', 'createdAt', 'meta'])
+        && data.type in [
+             'session.open', 'subject.view', 'lab.open', 'lab.complete',
+             'quiz.attempt', 'echo.complete', 'mentor.message'
+           ]
+        && data.label is string
+        && data.label.size() > 0
+        && data.label.size() <= 200
+        && data.createdAt is number
+        && (!data.keys().hasAny(['subject']) || data.subject is string);
+    }
+
+    // ---------------------------------------------------------------- profile
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+
+      allow create: if isOwner(uid)
+        && profileKeysAllowed(request.resource.data)
+        && profileFieldsValid(request.resource.data);
+
+      allow update: if isOwner(uid)
+        && profileKeysAllowed(request.resource.data)
+        && profileFieldsValid(request.resource.data);
+
+      // Deleting the profile would orphan its subcollection. Account deletion is a
+      // server-side/admin operation, never a client one.
+      allow delete: if false;
+
+      // ------------------------------------------------------------ activity
+      match /events/{eventId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && eventValid(request.resource.data);
+        // The feed is an append-only log; rewriting history would corrupt analytics.
+        allow update: if false;
+        allow delete: if isOwner(uid);
+      }
+
+      // ------------------------------------------------------------- server
+      // Rate-limit counters are written only by the Cloud Function (the Admin SDK
+      // bypasses rules). Clients must never read or write them.
+      match /meta/{docId} {
+        allow read, write: if false;
+      }
+    }
+
+    // Explicit catch-all deny, so a future collection cannot silently become
+    // world-readable through a permissive default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

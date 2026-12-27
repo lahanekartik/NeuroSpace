@@ -1,0 +1,54 @@
+# Netlify build configuration for NEUROSPACE.
+#
+# WHY THIS FILE EXISTS
+# The project is a Vite SPA with client-side routing (BrowserRouter). Netlify is a
+# static host: without a rewrite rule, `/app/lab` returns a hard 404 because no such
+# file exists on disk. Without `publish = "dist"` Netlify has no idea where the built
+# site is and deploys either nothing or the raw source tree.
+#
+# IMPORTANT: this deploys the FRONTEND only. `functions/` is Firebase Cloud Functions
+# and cannot run on Netlify — deploy it with `firebase deploy --only functions`.
+# Never point Netlify's `[functions] directory` at `functions/`; Netlify would try to
+# bundle Firebase's runtime and the deploy fails.
+
+[build]
+  # Runs the same gate as local development: `tsc -b` first, so a type error fails the
+  # build instead of shipping a broken bundle.
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Satisfies the "engines.node >= 20.19" requirement. Vite 6 needs >= 20.19.
+  NODE_VERSION = "22"
+
+# SPA fallback: any path that is not a real file serves index.html, and the router
+# takes over. status 200 (not 301) so the URL in the address bar is preserved.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Hashed assets are immutable: cache hard, since the filename changes on every build.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Never let a new deploy serve a stale index.html that points at deleted assets.
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "geolocation=(), microphone=(), camera=()"
+
+[dev]
+  command = "npm run dev"
+  targetPort = 5173
+  port = 8888
+  framework = "vite"

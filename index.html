@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#070914" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="NEUROSPACE — Learn beyond dimensions. Explore knowledge through immersive 3D learning."
+    />
+    <title>NEUROSPACE — Learn beyond dimensions</title>
+
+    <!-- Inline SVG favicon: no extra request, no 404 in offline/preview contexts. -->
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='21' fill='%23070914'/%3E%3Ccircle cx='24' cy='24' r='13' fill='none' stroke='%237dd3fc' stroke-width='2'/%3E%3Ccircle cx='24' cy='24' r='4.5' fill='%23a855f7'/%3E%3C/svg%3E"
+    />
+
+    <!-- Progressive enhancement only: the CSS falls back to a system font stack. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <div style="padding: 2rem; font-family: system-ui, sans-serif; color: #e8edf9; background: #070914">
+        <h1>NEUROSPACE needs JavaScript</h1>
+        <p>
+          The 3D learning environment is a client-side application. Enable JavaScript to use it.
+        </p>
+      </div>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
